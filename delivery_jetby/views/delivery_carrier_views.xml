@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_delivery_carrier_form_jetby" model="ir.ui.view">
+        <field name="name">delivery.carrier.form.jetby</field>
+        <field name="model">delivery.carrier</field>
+        <field name="inherit_id" ref="delivery.view_delivery_carrier_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='destination']" position="before">
+                <page string="Jetby Configuration" name="jetby_configuration" invisible="delivery_type != 'jetby'">
+                    <div class="alert alert-info" role="alert">
+                        <strong>Guía rápida de botones superiores:</strong>
+                        <ul class="mb-0 mt-1">
+                            <li><strong>Publicado:</strong> muestra Jetby como opción de envío en tu tienda web de Odoo.</li>
+                            <li><strong>Entorno de prueba:</strong> marca este método como modo pruebas antes de pasar a producción.</li>
+                            <li><strong>Solicitudes de depuración:</strong> guarda en los logs de Odoo cada petición/respuesta enviada a Jetby (útil para soporte).</li>
+                        </ul>
+                    </div>
+                    <group>
+                        <group string="Credenciales API">
+                            <field name="jetby_api_url"/>
+                            <field name="jetby_api_key" password="True"/>
+                            <field name="jetby_webhook_secret" password="True"/>
+                            <div class="mt-2">
+                                <button name="action_jetby_test_connection"
+                                        string="Probar Conexión Jetby"
+                                        type="object"
+                                        class="btn-primary me-2"/>
+                                <button name="action_jetby_sync_warehouses"
+                                        string="Sincronizar Bodegas"
+                                        type="object"
+                                        class="btn-secondary"/>
+                            </div>
+                        </group>
+                        <group string="Origen, Bodega y Envíos">
+                            <field name="jetby_carrier_code"/>
+                            <field name="jetby_warehouse_id" options="{'no_create': True}"/>
+                            <field name="jetby_default_origin_city" placeholder="Ej: Quito, Guayaquil, Cuenca"/>
+                            <field name="jetby_default_origin_address" placeholder="Ej: Av. Amazonas N34-123 y Corea"/>
+                            <field name="jetby_origin_verified_label"/>
+                            <div>
+                                <button name="action_jetby_verify_origin"
+                                        string="Verificar Dirección/Ciudad en Jetby"
+                                        type="object"
+                                        class="btn-secondary"/>
+                            </div>
+                            <field name="jetby_cod_enabled"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

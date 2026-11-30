@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_warehouse_jetby" model="ir.ui.view">
+        <field name="name">stock.warehouse.form.jetby</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="jetby_origin_city"/>
+                <field name="jetby_warehouse_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

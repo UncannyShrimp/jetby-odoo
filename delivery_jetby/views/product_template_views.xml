@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_product_template_form_jetby" model="ir.ui.view">
+        <field name="name">product.template.form.jetby</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group_lots_and_weight']" position="after">
+                <group string="Jetby Sincronización" name="jetby_sync_group" invisible="type == 'service'">
+                    <field name="jetby_synced"/>
+                    <field name="jetby_product_id"/>
+                    <field name="jetby_last_sync"/>
+                    <field name="jetby_sync_status"/>
+                    <div>
+                        <button name="action_jetby_sync_products"
+                                string="Sincronizar con Jetby"
+                                type="object"
+                                class="btn-primary"/>
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_jetby_product_list" model="ir.ui.view">
+        <field name="name">product.template.jetby.list</field>
+        <field name="model">product.template</field>
+        <field name="arch" type="xml">
+            <list string="Productos Jetby">
+                <field name="default_code" string="SKU"/>
+                <field name="name"/>
+                <field name="list_price" string="Precio"/>
+                <field name="weight" string="Peso"/>
+                <field name="volume" string="Volumen (m³)"/>
+                <field name="jetby_synced" string="Sync Jetby"/>
+                <field name="jetby_product_id" string="ID Jetby"/>
+                <field name="jetby_last_sync" string="Última Sync"/>
+                <field name="jetby_sync_status" string="Estado"/>
+            </list>
+        </field>
+    </record>
+</odoo>

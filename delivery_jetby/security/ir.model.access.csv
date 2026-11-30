@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_jetby_quote_wizard_user,jetby.quote.wizard.user,model_jetby_quote_wizard,stock.group_stock_user,1,1,1,1
+access_jetby_quote_line_wizard_user,jetby.quote.line.wizard.user,model_jetby_quote_line_wizard,stock.group_stock_user,1,1,1,1
+access_jetby_warehouse_user,jetby.warehouse.user,model_jetby_warehouse,stock.group_stock_user,1,0,0,0
+access_jetby_warehouse_manager,jetby.warehouse.manager,model_jetby_warehouse,stock.group_stock_manager,1,1,1,1

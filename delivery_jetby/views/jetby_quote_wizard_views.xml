@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_jetby_quote_wizard_form" model="ir.ui.view">
+        <field name="name">jetby.quote.wizard.form</field>
+        <field name="model">jetby.quote.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cotizador Rápido Jetby">
+                <group>
+                    <group string="Origen y Destino">
+                        <field name="carrier_id"/>
+                        <field name="warehouse_id"/>
+                        <field name="origin_city"/>
+                        <field name="origin_address" placeholder="Calle / referencia de origen (no afecta tarifa)"/>
+                        <field name="destination_city"/>
+                        <field name="destination_address" placeholder="Calle / referencia de entrega (no afecta tarifa)"/>
+                    </group>
+                    <group string="Paquete">
+                        <field name="weight_kg"/>
+                        <field name="declared_value"/>
+                        <field name="cod_enabled"/>
+                        <field name="coverage_check_label" invisible="not coverage_check_label"/>
+                    </group>
+                </group>
+                <div class="mb-3">
+                    <button name="action_quote" string="Verificar Ciudades y Cotizar" type="object" class="btn-primary"/>
+                </div>
+                <field name="line_ids" nolabel="1">
+                    <list>
+                        <field name="carrier_nombre"/>
+                        <field name="carrier_codigo"/>
+                        <field name="tipo_trayecto"/>
+                        <field name="con_cobertura"/>
+                        <field name="flete"/>
+                        <field name="seguro"/>
+                        <field name="cod_fee"/>
+                        <field name="total" sum="Total"/>
+                    </list>
+                </field>
+                <footer>
+                    <button string="Cerrar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
