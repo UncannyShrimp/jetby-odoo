@@ -69,3 +69,10 @@ class ProductTemplate(models.Model):
                 'sticky': False,
             },
         }
+
+
+class ProductProduct(models.Model):
+    _inherit = 'product.product'
+
+    def action_jetby_sync_products(self):
+        return self.mapped('product_tmpl_id').action_jetby_sync_products()
