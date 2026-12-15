@@ -5,21 +5,27 @@
         <field name="model">delivery.carrier</field>
         <field name="inherit_id" ref="delivery.view_delivery_carrier_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']/button[@name='toggle_prod_environment'][1]" position="attributes">
+                <attribute name="invisible">not prod_environment or delivery_type in ('fixed', 'base_on_rule', 'jetby')</attribute>
+            </xpath>
+            <xpath expr="//div[@name='button_box']/button[@name='toggle_prod_environment'][2]" position="attributes">
+                <attribute name="invisible">prod_environment or delivery_type in ('fixed', 'base_on_rule', 'jetby')</attribute>
+            </xpath>
+            <xpath expr="//div[@name='button_box']/button[@name='toggle_debug'][1]" position="attributes">
+                <attribute name="invisible">delivery_type in ('fixed', 'base_on_rule', 'jetby') or debug_logging</attribute>
+            </xpath>
+            <xpath expr="//div[@name='button_box']/button[@name='toggle_debug'][2]" position="attributes">
+                <attribute name="invisible">delivery_type in ('fixed', 'base_on_rule', 'jetby') or not debug_logging</attribute>
+            </xpath>
             <xpath expr="//page[@name='destination']" position="before">
                 <page string="Jetby Configuration" name="jetby_configuration" invisible="delivery_type != 'jetby'">
-                    <div class="alert alert-info" role="alert">
-                        <strong>Guía rápida de botones superiores:</strong>
-                        <ul class="mb-0 mt-1">
-                            <li><strong>Publicado:</strong> muestra Jetby como opción de envío en tu tienda web de Odoo.</li>
-                            <li><strong>Entorno de prueba:</strong> marca este método como modo pruebas antes de pasar a producción.</li>
-                            <li><strong>Solicitudes de depuración:</strong> guarda en los logs de Odoo cada petición/respuesta enviada a Jetby (útil para soporte).</li>
-                        </ul>
-                    </div>
                     <group>
                         <group string="Credenciales API">
                             <field name="jetby_api_url"/>
                             <field name="jetby_api_key" password="True"/>
                             <field name="jetby_webhook_secret" password="True"/>
+                            <field name="prod_environment" string="Modo Producción" widget="boolean_toggle"/>
+                            <field name="debug_logging" string="Logs de Depuración" widget="boolean_toggle"/>
                             <div class="mt-2">
                                 <button name="action_jetby_test_connection"
                                         string="Probar Conexión Jetby"
@@ -43,7 +49,7 @@
                                         type="object"
                                         class="btn-secondary"/>
                             </div>
-                            <field name="jetby_cod_enabled"/>
+                            <field name="jetby_cod_enabled" widget="boolean_toggle"/>
                         </group>
                     </group>
                 </page>
