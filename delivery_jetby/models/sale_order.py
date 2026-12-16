@@ -5,20 +5,11 @@ from odoo.exceptions import UserError
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
-    jetby_carrier_code = fields.Selection(
-        selection=[
-            ('', 'Automático / Configurado en Método'),
-            ('laar', 'Laar Courier'),
-            ('servientrega', 'Servientrega'),
-            ('gintracom', 'Gintracom'),
-            ('tramaco', 'Tramaco'),
-            ('yobel', 'Yobel'),
-            ('delivereo', 'Delivereo'),
-            ('expres', 'Pickly / Expres'),
-        ],
+    jetby_carrier_code = fields.Char(
         string='Transportadora Jetby',
         default='',
         copy=False,
+        help='Vacío = automático. Usa "Ver Transportadoras y Precios" para elegir.',
     )
     jetby_delivery_mode = fields.Selection(
         selection=[
