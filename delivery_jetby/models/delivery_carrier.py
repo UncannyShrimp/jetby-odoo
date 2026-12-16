@@ -37,6 +37,7 @@ class DeliveryCarrier(models.Model):
             ('servientrega', 'Servientrega'),
             ('gintracom', 'Gintracom'),
             ('tramaco', 'Tramaco'),
+            ('yobel', 'Yobel'),
             ('delivereo', 'Delivereo'),
             ('expres', 'Pickly / Expres'),
         ],
@@ -450,6 +451,50 @@ class DeliveryCarrier(models.Model):
                 'type': 'success',
                 'sticky': False,
             },
+        }
+
+    def _jetby_open_carrier_select_wizard(self, origen, destino, peso_kg, valor_mercancia, con_cod, sale_order=None, picking=None):
+        self.ensure_one()
+        payload = {
+            'origen_nombre': origen,
+            'destino_nombre': destino,
+            'peso_kg': max(float(peso_kg or 1.0), 0.1),
+            'con_cod': bool(con_cod),
+            'valor_mercancia': float(valor_mercancia or 0.0),
+        }
+        data = self._jetby_request('POST', 'quote', payload=payload)
+        cotizaciones = [c for c in (data.get('cotizaciones') or []) if c.get('con_cobertura', True)]
+        if not cotizaciones:
+            raise UserError(_('Ninguna transportadora de Jetby tiene cobertura de %s a %s.', origen, destino))
+
+        lines = []
+        for q in cotizaciones:
+            d = q.get('desglose') or {}
+            lines.append((0, 0, {
+                'carrier_codigo': q.get('carrier_codigo', ''),
+                'carrier_nombre': q.get('carrier_nombre', ''),
+                'tipo_trayecto': q.get('tipo_trayecto') or '',
+                'flete': float(d.get('flete', 0.0)),
+                'seguro': float(d.get('seguro', 0.0)),
+                'cod_fee': float(d.get('cod', 0.0)),
+                'total': float(d.get('total', 0.0)),
+            }))
+        wiz = self.env['jetby.carrier.select.wizard'].create({
+            'sale_order_id': sale_order.id if sale_order else False,
+            'picking_id': picking.id if picking else False,
+            'origin_city': origen,
+            'destination_city': destino,
+            'weight_kg': peso_kg,
+            'cod_enabled': bool(con_cod),
+            'line_ids': lines,
+        })
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Elegir Transportadora Jetby'),
+            'res_model': 'jetby.carrier.select.wizard',
+            'res_id': wiz.id,
+            'view_mode': 'form',
+            'target': 'new',
         }
 
     def jetby_rate_shipment(self, order):

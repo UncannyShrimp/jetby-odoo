@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_jetby_carrier_select_wizard_form" model="ir.ui.view">
+        <field name="name">jetby.carrier.select.wizard.form</field>
+        <field name="model">jetby.carrier.select.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Elegir Transportadora Jetby">
+                <group>
+                    <group>
+                        <field name="origin_city"/>
+                        <field name="destination_city"/>
+                    </group>
+                    <group>
+                        <field name="weight_kg"/>
+                        <field name="cod_enabled"/>
+                    </group>
+                </group>
+                <field name="line_ids" nolabel="1">
+                    <list create="0" delete="0">
+                        <field name="carrier_nombre"/>
+                        <field name="carrier_codigo"/>
+                        <field name="tipo_trayecto"/>
+                        <field name="flete"/>
+                        <field name="seguro"/>
+                        <field name="cod_fee"/>
+                        <field name="total"/>
+                        <button name="action_select_carrier"
+                                string="Elegir"
+                                type="object"
+                                class="btn-primary"/>
+                    </list>
+                </field>
+                <footer>
+                    <button string="Cerrar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -7,6 +7,12 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='payment_term_id']" position="after">
                 <field name="jetby_carrier_code"/>
+                <div>
+                    <button name="action_jetby_choose_carrier"
+                            string="Ver Transportadoras y Precios"
+                            type="object"
+                            class="btn-secondary btn-sm"/>
+                </div>
                 <field name="jetby_delivery_mode"/>
                 <field name="jetby_agency_id" invisible="jetby_delivery_mode != 'agencia'" options="{'no_create': True}"/>
                 <div invisible="jetby_delivery_mode != 'agencia'">

@@ -12,6 +12,7 @@ class SaleOrder(models.Model):
             ('servientrega', 'Servientrega'),
             ('gintracom', 'Gintracom'),
             ('tramaco', 'Tramaco'),
+            ('yobel', 'Yobel'),
             ('delivereo', 'Delivereo'),
             ('expres', 'Pickly / Expres'),
         ],
@@ -57,6 +58,26 @@ class SaleOrder(models.Model):
         for rec in self:
             if rec.jetby_charge_shipping_only:
                 rec.jetby_cod_enabled = True
+
+    def action_jetby_choose_carrier(self):
+        self.ensure_one()
+        carrier = self.carrier_id if (self.carrier_id and self.carrier_id.delivery_type == 'jetby') else self.env['delivery.carrier'].search([('delivery_type', '=', 'jetby')], limit=1)
+        if not carrier:
+            raise UserError(_('Configura primero un método de envío Jetby.'))
+        destino = (self.partner_shipping_id.city or self.partner_id.city or '').strip()
+        if not destino:
+            raise UserError(_('El cliente debe tener una Ciudad configurada para cotizar transportadoras.'))
+        origen, _bid, _w = carrier._jetby_resolve_origin(self.warehouse_id, self.company_id)
+        peso_kg, _ww = carrier._jetby_compute_order_weight(self)
+        con_cod = bool(self.jetby_cod_enabled or self.jetby_charge_shipping_only or carrier.jetby_cod_enabled)
+        return carrier._jetby_open_carrier_select_wizard(
+            origen=origen,
+            destino=destino,
+            peso_kg=peso_kg,
+            valor_mercancia=self.amount_total,
+            con_cod=con_cod,
+            sale_order=self,
+        )
 
     def action_jetby_load_agencies(self):
         self.ensure_one()

@@ -38,6 +38,12 @@
             </xpath>
             <xpath expr="//group[@name='carrier_data']" position="inside">
                 <field name="jetby_carrier_code" invisible="delivery_type != 'jetby'"/>
+                <div invisible="delivery_type != 'jetby'">
+                    <button name="action_jetby_choose_carrier"
+                            string="Ver Transportadoras y Precios"
+                            type="object"
+                            class="btn-secondary btn-sm"/>
+                </div>
                 <field name="jetby_delivery_mode" invisible="delivery_type != 'jetby'"/>
                 <field name="jetby_agency_id" invisible="delivery_type != 'jetby' or jetby_delivery_mode != 'agencia'" options="{'no_create': True}"/>
                 <div invisible="delivery_type != 'jetby' or jetby_delivery_mode != 'agencia'">

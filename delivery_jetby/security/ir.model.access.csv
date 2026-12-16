@@ -5,3 +5,5 @@ access_jetby_warehouse_user,jetby.warehouse.user,model_jetby_warehouse,stock.gro
 access_jetby_warehouse_manager,jetby.warehouse.manager,model_jetby_warehouse,stock.group_stock_manager,1,1,1,1
 access_jetby_agency_user,jetby.agency.user,model_jetby_agency,stock.group_stock_user,1,1,1,0
 access_jetby_agency_manager,jetby.agency.manager,model_jetby_agency,stock.group_stock_manager,1,1,1,1
+access_jetby_carrier_select_wiz,jetby.carrier.select.wizard.user,model_jetby_carrier_select_wizard,stock.group_stock_user,1,1,1,1
+access_jetby_carrier_select_line,jetby.carrier.select.line.user,model_jetby_carrier_select_line,stock.group_stock_user,1,1,1,1

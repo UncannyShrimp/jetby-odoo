@@ -1,6 +1,6 @@
 {
     'name': 'Jetby Shipping',
-    'version': '19.0.2.0.0',
+    'version': '19.0.2.1.0',
     'category': 'Shipping',
     'summary': 'Multi-carrier shipping, rate quotes, labels and tracking via Jetby',
     'description': """
@@ -23,6 +23,7 @@
         'views/stock_picking_views.xml',
         'views/stock_warehouse_views.xml',
         'views/jetby_quote_wizard_views.xml',
+        'views/jetby_carrier_select_wizard_views.xml',
         'views/jetby_menus.xml',
     ],
     'installable': True,

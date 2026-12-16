@@ -16,6 +16,7 @@ class StockPicking(models.Model):
             ('servientrega', 'Servientrega'),
             ('gintracom', 'Gintracom'),
             ('tramaco', 'Tramaco'),
+            ('yobel', 'Yobel'),
             ('delivereo', 'Delivereo'),
             ('expres', 'Pickly / Expres'),
         ],
@@ -69,6 +70,32 @@ class StockPicking(models.Model):
                 res['carrier_id'] = carrier.id
                 res['jetby_cod_enabled'] = carrier.jetby_cod_enabled
         return res
+
+    def action_jetby_choose_carrier(self):
+        self.ensure_one()
+        carrier = self.carrier_id
+        if not carrier or carrier.delivery_type != 'jetby':
+            raise UserError(_('Selecciona primero el método de envío Jetby.'))
+        destino = (self.partner_id.city or '').strip()
+        if not destino:
+            raise UserError(_('El destinatario debe tener Ciudad configurada para cotizar transportadoras.'))
+        warehouse = self.picking_type_id.warehouse_id
+        origen, _bid, _w = carrier._jetby_resolve_origin(warehouse, self.company_id)
+        peso_kg, _ww = carrier._jetby_compute_picking_weight(self)
+        sale_order = self.sale_id
+        valor_mercancia = sale_order.amount_total if sale_order else (sum(
+            float(m.product_id.lst_price or 0.0) * max(float(m.product_uom_qty or 0.0), 0.0)
+            for m in self.move_ids if m.product_id and m.product_id.type != 'service'
+        ) or 10.0)
+        con_cod = bool(self.jetby_cod_enabled or (sale_order and sale_order.jetby_cod_enabled) or self.jetby_charge_shipping_only or carrier.jetby_cod_enabled)
+        return carrier._jetby_open_carrier_select_wizard(
+            origen=origen,
+            destino=destino,
+            peso_kg=peso_kg,
+            valor_mercancia=valor_mercancia,
+            con_cod=con_cod,
+            picking=self,
+        )
 
     def action_jetby_load_agencies(self):
         self.ensure_one()
