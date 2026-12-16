@@ -511,7 +511,7 @@ class DeliveryCarrier(models.Model):
                 'El destinatario "%s" debe tener Ciudad en su dirección para validar el envío en Jetby.',
                 partner.name,
             ))
-        phone = (partner.phone or partner.mobile or '').strip()
+        phone = (partner.phone or '').strip()
         if len(phone) < 7:
             raise UserError(_(
                 'El destinatario "%s" debe tener un teléfono válido (mínimo 7 dígitos) para Jetby.',
@@ -534,7 +534,7 @@ class DeliveryCarrier(models.Model):
             ))
 
         origen_phone = (
-            (warehouse.partner_id.phone or warehouse.partner_id.mobile if warehouse and warehouse.partner_id else '')
+            (warehouse.partner_id.phone if warehouse and warehouse.partner_id else '')
             or (picking.company_id.phone if picking.company_id else '')
             or (warehouse.jetby_warehouse_id.contact_phone if warehouse and warehouse.jetby_warehouse_id else '')
             or (self.jetby_warehouse_id.contact_phone if self.jetby_warehouse_id else '')
