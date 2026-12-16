@@ -529,7 +529,21 @@ class DeliveryCarrier(models.Model):
         origen_street = wh_street or (self.jetby_default_origin_address or '').strip()
         if not origen_street:
             raise UserError(_(
-                'Falta la dirección exacta de origen en el Almacén "%s" o en Dirección de Origen por Defecto.',
+                'Falta la dirección exacta de origen en el Almacén "%s" (Jetby > Almacenes) o en Dirección de Origen por Defecto (Jetby > Configuración).',
+                warehouse.display_name if warehouse else 'Principal',
+            ))
+
+        origen_phone = (
+            (warehouse.partner_id.phone or warehouse.partner_id.mobile if warehouse and warehouse.partner_id else '')
+            or (picking.company_id.phone if picking.company_id else '')
+            or (warehouse.jetby_warehouse_id.contact_phone if warehouse and warehouse.jetby_warehouse_id else '')
+            or (self.jetby_warehouse_id.contact_phone if self.jetby_warehouse_id else '')
+            or ''
+        ).strip()
+        origen_digits = ''.join(ch for ch in origen_phone if ch.isdigit())
+        if len(origen_digits) < 7:
+            raise UserError(_(
+                'Falta el teléfono de origen (mínimo 7 dígitos). Configúralo en el contacto del Almacén "%s" (Jetby > Almacenes > Dirección) o en tu Compañía.',
                 warehouse.display_name if warehouse else 'Principal',
             ))
 
@@ -586,6 +600,7 @@ class DeliveryCarrier(models.Model):
         return {
             'partner': partner,
             'phone': phone,
+            'origen_phone': origen_phone,
             'origen_city': origen_city,
             'destino_city': destino_city,
             'bodega_id': bodega_id,
@@ -660,6 +675,7 @@ class DeliveryCarrier(models.Model):
             'destino_geo_id': destino_geo_id,
             'origen_nombre': info['origen_city'],
             'origen_direccion': info['origen_dir_final'],
+            'origen_telefono': info['origen_phone'],
             'destino_nombre': partner.name,
             'destino_direccion': info['destino_dir_final'],
             'destino_telefono': info['phone'],
