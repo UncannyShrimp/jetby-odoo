@@ -1,6 +1,6 @@
 {
     'name': 'Jetby Shipping',
-    'version': '19.0.1.9.0',
+    'version': '19.0.2.0.0',
     'category': 'Shipping',
     'summary': 'Multi-carrier shipping, rate quotes, labels and tracking via Jetby',
     'description': """
@@ -12,9 +12,7 @@
     """,
     'author': 'Jetby',
     'website': 'https://jetby.app',
-    'support': 'soporte@jetby.app',
     'license': 'LGPL-3',
-    'images': ['static/description/icon.png'],
     'depends': ['delivery', 'stock_delivery', 'sale'],
     'data': [
         'security/ir.model.access.csv',

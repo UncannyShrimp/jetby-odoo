@@ -381,8 +381,9 @@ class DeliveryCarrier(models.Model):
             raise UserError(_('Respuesta inválida de ubicación de Jetby para "%s".', city_name))
         return int(geo_id)
 
-    def _jetby_pick_quote(self, origen, destino, peso_kg, valor_mercancia, con_cod):
+    def _jetby_pick_quote(self, origen, destino, peso_kg, valor_mercancia, con_cod, carrier_override=None):
         self.ensure_one()
+        target_carrier = carrier_override or self.jetby_carrier_code
         payload = {
             'origen_nombre': origen,
             'destino_nombre': destino,
@@ -390,8 +391,8 @@ class DeliveryCarrier(models.Model):
             'con_cod': bool(con_cod),
             'valor_mercancia': float(valor_mercancia or 0.0),
         }
-        if self.jetby_carrier_code:
-            payload['carriers'] = [self.jetby_carrier_code]
+        if target_carrier:
+            payload['carriers'] = [target_carrier]
 
         data = self._jetby_request('POST', 'quote', payload=payload)
         cotizaciones = data.get('cotizaciones') or []
@@ -399,11 +400,43 @@ class DeliveryCarrier(models.Model):
         if not disponibles:
             raise UserError(_('Ninguna transportadora de Jetby tiene cobertura de %s a %s.', origen, destino))
 
-        if self.jetby_carrier_code:
+        if target_carrier:
             for c in disponibles:
-                if c.get('carrier_codigo') == self.jetby_carrier_code:
+                if c.get('carrier_codigo') == target_carrier:
                     return c
         return disponibles[0]
+
+    def _jetby_sync_agencies_for_city(self, city, carrier_code=''):
+        self.ensure_one()
+        params = {'city': city.strip()}
+        if carrier_code and carrier_code in ('laar', 'servientrega'):
+            params['carrier'] = carrier_code
+        data = self._jetby_request('GET', 'agencies', params=params)
+        oficinas = data.get('oficinas') or []
+        Agency = self.env['jetby.agency']
+        count = 0
+        for row in oficinas:
+            ag_id = row.get('id')
+            if not ag_id:
+                continue
+            c_code = (row.get('transportadora') or carrier_code or '').lower()
+            vals = {
+                'jetby_id': int(ag_id),
+                'carrier_code': c_code,
+                'name': row.get('nombre') or f'Agencia #{ag_id}',
+                'city': row.get('ciudad') or city,
+                'address': row.get('direccion') or '',
+                'schedule': row.get('horario') or '',
+                'phone': row.get('telefono') or '',
+                'supports_cod': bool(row.get('admite_contra_entrega', False)),
+            }
+            existing = Agency.search([('jetby_id', '=', int(ag_id)), ('carrier_code', '=', c_code)], limit=1)
+            if existing:
+                existing.write(vals)
+            else:
+                Agency.create(vals)
+            count += 1
+        return count
 
     def action_jetby_test_connection(self):
         self.ensure_one()
@@ -443,6 +476,7 @@ class DeliveryCarrier(models.Model):
                 peso_kg=peso_kg,
                 valor_mercancia=order.amount_total,
                 con_cod=con_cod,
+                carrier_override=order.jetby_carrier_code,
             )
             total = float((quote.get('desglose') or {}).get('total', 0.0))
             carrier_name = quote.get('carrier_nombre') or quote.get('carrier_codigo')
@@ -463,160 +497,226 @@ class DeliveryCarrier(models.Model):
                 'warning_message': False,
             }
 
+    def _jetby_validate_picking(self, picking):
+        self.ensure_one()
+        if picking.picking_type_code != 'outgoing':
+            raise UserError(_(
+                'Solo se pueden validar envíos de Jetby en Órdenes de entrega (outgoing). '
+                'La operación actual "%s" es de tipo "%s".',
+                picking.picking_type_id.display_name, picking.picking_type_code,
+            ))
+        partner = picking.partner_id
+        if not partner.city:
+            raise UserError(_(
+                'El destinatario "%s" debe tener Ciudad en su dirección para validar el envío en Jetby.',
+                partner.name,
+            ))
+        phone = (partner.phone or partner.mobile or '').strip()
+        if len(phone) < 7:
+            raise UserError(_(
+                'El destinatario "%s" debe tener un teléfono válido (mínimo 7 dígitos) para Jetby.',
+                partner.name,
+            ))
+
+        warehouse = picking.picking_type_id.warehouse_id
+        origen_city, bodega_id, origin_warnings = self._jetby_resolve_origin(warehouse, picking.company_id)
+        destino_city = partner.city.strip()
+
+        wh_street = ' '.join(filter(None, [
+            warehouse.partner_id.street if warehouse and warehouse.partner_id else '',
+            warehouse.partner_id.street2 if warehouse and warehouse.partner_id else '',
+        ])).strip()
+        origen_street = wh_street or (self.jetby_default_origin_address or '').strip()
+        if not origen_street:
+            raise UserError(_(
+                'Falta la dirección exacta de origen en el Almacén "%s" o en Dirección de Origen por Defecto.',
+                warehouse.display_name if warehouse else 'Principal',
+            ))
+
+        destino_street = ' '.join(filter(None, [partner.street, partner.street2])).strip()
+        if not destino_street:
+            raise UserError(_(
+                'El destinatario "%s" debe tener una dirección exacta (calle) para validar el envío.',
+                partner.name,
+            ))
+
+        orig_ver = self._jetby_verify_address(origen_street, origen_city, role_label='Dirección de Origen')
+        dest_ver = self._jetby_verify_address(destino_street, destino_city, role_label='Dirección de Entrega')
+
+        peso_kg, weight_warnings = self._jetby_compute_picking_weight(picking)
+        sale_order = picking.sale_id
+        if sale_order:
+            valor_mercancia = sale_order.amount_total
+        else:
+            valor_mercancia = sum(
+                float(m.product_id.lst_price or 0.0) * max(float(m.product_uom_qty or 0.0), 0.0)
+                for m in picking.move_ids
+                if m.product_id and m.product_id.type != 'service'
+            ) or 10.0
+
+        charge_shipping_only = bool(
+            picking.jetby_charge_shipping_only or (sale_order and sale_order.jetby_charge_shipping_only)
+        )
+        con_cod = bool(
+            picking.jetby_cod_enabled
+            or (sale_order and sale_order.jetby_cod_enabled)
+            or charge_shipping_only
+            or self.jetby_cod_enabled
+        )
+        carrier_override = picking.jetby_carrier_code or (sale_order and sale_order.jetby_carrier_code) or None
+        delivery_mode = picking.jetby_delivery_mode or (sale_order and sale_order.jetby_delivery_mode) or 'domicilio'
+        agency = picking.jetby_agency_id or (sale_order and sale_order.jetby_agency_id)
+
+        if delivery_mode == 'agencia' and not agency:
+            raise UserError(_(
+                'Elegiste "Retiro en Agencia". Haz clic en "Cargar Agencias Jetby" y selecciona una agencia antes de validar/generar.'
+            ))
+
+        quote = self._jetby_pick_quote(
+            origen=origen_city,
+            destino=destino_city,
+            peso_kg=peso_kg,
+            valor_mercancia=valor_mercancia,
+            con_cod=con_cod,
+            carrier_override=agency.carrier_code if (delivery_mode == 'agencia' and agency and agency.carrier_code) else carrier_override,
+        )
+        carrier_codigo = quote.get('carrier_codigo')
+        valor_flete = float((quote.get('desglose') or {}).get('total', 0.0))
+
+        return {
+            'partner': partner,
+            'phone': phone,
+            'origen_city': origen_city,
+            'destino_city': destino_city,
+            'bodega_id': bodega_id,
+            'orig_ver': orig_ver,
+            'dest_ver': dest_ver,
+            'origen_dir_final': orig_ver.get('direccion_formateada') or origen_street,
+            'destino_dir_final': dest_ver.get('direccion_formateada') or destino_street,
+            'peso_kg': peso_kg,
+            'valor_mercancia': valor_mercancia,
+            'charge_shipping_only': charge_shipping_only,
+            'con_cod': con_cod,
+            'carrier_codigo': carrier_codigo,
+            'valor_flete': valor_flete,
+            'delivery_mode': delivery_mode,
+            'agency': agency,
+            'origin_warnings': origin_warnings,
+            'weight_warnings': weight_warnings,
+        }
+
     def jetby_send_shipping(self, pickings):
+        """
+        Called by Odoo on Validate: ONLY validates addresses, weight/volume,
+        agency and carrier coverage WITHOUT creating or generating a guide in Jetby.
+        """
         self.ensure_one()
         res = []
         for picking in pickings:
-            if picking.picking_type_code != 'outgoing':
-                raise UserError(_(
-                    'Solo se pueden generar guías de Jetby en Órdenes de entrega (outgoing). '
-                    'La operación actual "%s" es de tipo "%s".',
-                    picking.picking_type_id.display_name, picking.picking_type_code,
-                ))
-            partner = picking.partner_id
-            if not partner.city:
-                raise UserError(_(
-                    'El destinatario "%s" debe tener Ciudad en su dirección para crear la guía en Jetby.',
-                    partner.name,
-                ))
-            phone = (partner.phone or partner.mobile or '').strip()
-            if len(phone) < 7:
-                raise UserError(_(
-                    'El destinatario "%s" debe tener un teléfono válido (mínimo 7 dígitos) para Jetby.',
-                    partner.name,
-                ))
-
-            warehouse = picking.picking_type_id.warehouse_id
-            origen_city, bodega_id, origin_warnings = self._jetby_resolve_origin(warehouse, picking.company_id)
-            destino_city = partner.city.strip()
-
-            wh_street = ' '.join(filter(None, [
-                warehouse.partner_id.street if warehouse and warehouse.partner_id else '',
-                warehouse.partner_id.street2 if warehouse and warehouse.partner_id else '',
-            ])).strip()
-            origen_street = wh_street or (self.jetby_default_origin_address or '').strip()
-            if not origen_street:
-                raise UserError(_(
-                    'Falta la dirección exacta de origen en el Almacén "%s" o en Dirección de Origen por Defecto.',
-                    warehouse.display_name if warehouse else 'Principal',
-                ))
-
-            destino_street = ' '.join(filter(None, [partner.street, partner.street2])).strip()
-            if not destino_street:
-                raise UserError(_(
-                    'El destinatario "%s" debe tener una dirección exacta (calle) para generar la guía.',
-                    partner.name,
-                ))
-
-            orig_ver = self._jetby_verify_address(origen_street, origen_city, role_label='Dirección de Origen')
-            dest_ver = self._jetby_verify_address(destino_street, destino_city, role_label='Dirección de Entrega')
-
-            peso_kg, weight_warnings = self._jetby_compute_picking_weight(picking)
-
-            sale_order = picking.sale_id
-            if sale_order:
-                valor_mercancia = sale_order.amount_total
-            else:
-                valor_mercancia = sum(
-                    float(m.product_id.lst_price or 0.0) * max(float(m.product_uom_qty or 0.0), 0.0)
-                    for m in picking.move_ids
-                    if m.product_id and m.product_id.type != 'service'
-                ) or 10.0
-
-            charge_shipping_only = bool(
-                picking.jetby_charge_shipping_only or (sale_order and sale_order.jetby_charge_shipping_only)
+            info = self._jetby_validate_picking(picking)
+            msg = _(
+                '✓ Validado (%s): %s → %s | %.2f kg | Flete est. $%.2f (Pendiente de Generar Guía)',
+                info['carrier_codigo'], info['origen_city'], info['destino_city'], info['peso_kg'], info['valor_flete'],
             )
-            con_cod = bool(
-                picking.jetby_cod_enabled
-                or (sale_order and sale_order.jetby_cod_enabled)
-                or charge_shipping_only
-                or self.jetby_cod_enabled
-            )
-            quote = self._jetby_pick_quote(
-                origen=origen_city,
-                destino=destino_city,
-                peso_kg=peso_kg,
-                valor_mercancia=valor_mercancia,
-                con_cod=con_cod,
-            )
-            carrier_codigo = quote.get('carrier_codigo')
-            valor_flete = float((quote.get('desglose') or {}).get('total', 0.0))
-
-            origen_geo_id = orig_ver.get('geo_id') or self._jetby_resolve_geo_id(origen_city)
-            destino_geo_id = dest_ver.get('geo_id') or self._jetby_resolve_geo_id(destino_city)
-
-            items = []
-            for move in picking.move_ids:
-                if move.product_id and move.product_id.type != 'service':
-                    items.append({
-                        'descripcion': move.product_id.display_name[:100],
-                        'cantidad': int(max(move.product_uom_qty, 1)),
-                        'precio_unitario': float(move.product_id.lst_price or 1.0),
-                    })
-            contenido = ', '.join(i['descripcion'] for i in items)[:150] or picking.name
-
-            origen_dir_final = orig_ver.get('direccion_formateada') or origen_street
-            destino_dir_final = dest_ver.get('direccion_formateada') or destino_street
-            if charge_shipping_only:
-                valor_cobrar = valor_flete
-            elif con_cod:
-                valor_cobrar = float(valor_mercancia)
-            else:
-                valor_cobrar = 0.0
-
-            payload = {
-                'origen_geo_id': origen_geo_id,
-                'destino_geo_id': destino_geo_id,
-                'origen_nombre': origen_city,
-                'origen_direccion': origen_dir_final,
-                'destino_nombre': partner.name,
-                'destino_direccion': destino_dir_final,
-                'destino_telefono': phone,
-                'carrier_id': carrier_codigo,
-                'peso_kg': float(peso_kg),
-                'valor_declarado': float(valor_mercancia),
-                'valor_flete': valor_flete,
-                'con_recaudo': con_cod,
-                'valor_cobrar': valor_cobrar,
-                'contenido': contenido,
-                'items': items,
-            }
-            if dest_ver.get('lat') is not None and dest_ver.get('lng') is not None:
-                payload['destino_lat'] = dest_ver['lat']
-                payload['destino_lng'] = dest_ver['lng']
-            if partner.vat:
-                payload['destino_identificacion'] = partner.vat.strip()
-            if bodega_id:
-                payload['origen_bodega_id'] = bodega_id
-
-            created = self._jetby_request('POST', 'shipments', payload=payload)
-            guia_numero = created.get('guia_numero') or created.get('ped_codigo_interno') or ''
-            ped_id = created.get('ped_id') or created.get('pedido_id') or 0
-            guia_id = created.get('guia_id') or 0
-            estado = created.get('ped_estado') or 'Pendiente Creación'
-
             picking.write({
-                'jetby_pedido_id': int(ped_id) if ped_id else False,
-                'jetby_guia_id': int(guia_id) if guia_id else False,
-                'jetby_estado': estado,
-                'jetby_last_sync': fields.Datetime.now(),
+                'jetby_validation_ok': True,
+                'jetby_validation_msg': msg,
             })
-
             picking.message_post(
-                body=_('Guía Jetby creada (%s): Origen [%s] → Destino [%s]', guia_numero or ped_id, origen_dir_final, destino_dir_final)
+                body=_('%s\nUsa el botón "Generar Guía Jetby" cuando desees emitir la guía.', msg)
             )
-            all_warnings = origin_warnings + weight_warnings
-            if all_warnings:
-                picking.message_post(body='Jetby Aviso: ' + ' | '.join(all_warnings))
-
-            if guia_id or ped_id:
-                picking._jetby_attach_label(self, guia_id or ped_id, guia_numero)
-
             res.append({
-                'exact_price': valor_flete,
-                'tracking_number': guia_numero,
+                'exact_price': info['valor_flete'],
+                'tracking_number': '',
             })
         return res
+
+    def _jetby_generate_guide_for_picking(self, picking):
+        self.ensure_one()
+        info = self._jetby_validate_picking(picking)
+        partner = info['partner']
+        origen_geo_id = info['orig_ver'].get('geo_id') or self._jetby_resolve_geo_id(info['origen_city'])
+        destino_geo_id = info['dest_ver'].get('geo_id') or self._jetby_resolve_geo_id(info['destino_city'])
+
+        items = []
+        for move in picking.move_ids:
+            if move.product_id and move.product_id.type != 'service':
+                items.append({
+                    'descripcion': move.product_id.display_name[:100],
+                    'cantidad': int(max(move.product_uom_qty, 1)),
+                    'precio_unitario': float(move.product_id.lst_price or 1.0),
+                })
+        contenido = ', '.join(i['descripcion'] for i in items)[:150] or picking.name
+
+        if info['charge_shipping_only']:
+            valor_cobrar = info['valor_flete']
+        elif info['con_cod']:
+            valor_cobrar = float(info['valor_mercancia'])
+        else:
+            valor_cobrar = 0.0
+
+        payload = {
+            'origen_geo_id': origen_geo_id,
+            'destino_geo_id': destino_geo_id,
+            'origen_nombre': info['origen_city'],
+            'origen_direccion': info['origen_dir_final'],
+            'destino_nombre': partner.name,
+            'destino_direccion': info['destino_dir_final'],
+            'destino_telefono': info['phone'],
+            'carrier_id': info['carrier_codigo'],
+            'peso_kg': float(info['peso_kg']),
+            'valor_declarado': float(info['valor_mercancia']),
+            'valor_flete': info['valor_flete'],
+            'con_recaudo': info['con_cod'],
+            'valor_cobrar': valor_cobrar,
+            'contenido': contenido,
+            'items': items,
+            'tipo_entrega': info['delivery_mode'],
+        }
+        if info['delivery_mode'] == 'agencia' and info['agency']:
+            if info['agency'].carrier_code == 'servientrega':
+                payload['servientrega_oficina_id'] = info['agency'].jetby_id
+            elif info['agency'].carrier_code == 'laar':
+                payload['laar_agencia_id'] = info['agency'].jetby_id
+
+        if info['dest_ver'].get('lat') is not None and info['dest_ver'].get('lng') is not None:
+            payload['destino_lat'] = info['dest_ver']['lat']
+            payload['destino_lng'] = info['dest_ver']['lng']
+        if partner.vat:
+            payload['destino_identificacion'] = partner.vat.strip()
+        if info['bodega_id']:
+            payload['origen_bodega_id'] = info['bodega_id']
+
+        created = self._jetby_request('POST', 'shipments', payload=payload)
+        ped_id = int(created.get('ped_id') or created.get('pedido_id') or 0)
+        guia_id = int(created.get('guia_id') or 0)
+        guia_numero = created.get('guia_numero') or created.get('ped_codigo_interno') or ''
+        estado = created.get('ped_estado') or 'Pendiente Creación'
+
+        if ped_id:
+            gen = self._jetby_request('POST', f'shipments/{ped_id}/generate', payload={})
+            guia_id = int(gen.get('guia_id') or guia_id or 0)
+            guia_numero = gen.get('guia_numero') or guia_numero
+            estado = gen.get('estado') or 'Generada'
+
+        picking.write({
+            'jetby_pedido_id': ped_id or False,
+            'jetby_guia_id': guia_id or False,
+            'carrier_tracking_ref': guia_numero,
+            'jetby_estado': estado,
+            'jetby_last_sync': fields.Datetime.now(),
+        })
+
+        picking.message_post(
+            body=_('Guía Jetby generada (%s): Origen [%s] → Destino [%s]', guia_numero or ped_id, info['origen_dir_final'], info['destino_dir_final'])
+        )
+        all_warnings = info['origin_warnings'] + info['weight_warnings']
+        if all_warnings:
+            picking.message_post(body='Jetby Aviso: ' + ' | '.join(all_warnings))
+
+        if guia_id or ped_id:
+            picking._jetby_attach_label(self, guia_id or ped_id, guia_numero)
+        return guia_numero
 
     def jetby_get_tracking_link(self, picking):
         self.ensure_one()

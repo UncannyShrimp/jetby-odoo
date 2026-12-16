@@ -5,6 +5,18 @@
         <field name="model">stock.picking</field>
         <field name="inherit_id" ref="stock_delivery.view_picking_withcarrier_out_form"/>
         <field name="arch" type="xml">
+            <xpath expr="/form/header/button[last()]" position="after">
+                <button name="action_jetby_generate_shipment"
+                        string="Generar Guía Jetby"
+                        type="object"
+                        class="oe_highlight"
+                        invisible="delivery_type != 'jetby' or state != 'done' or jetby_guia_id"/>
+                <button name="action_jetby_print_label"
+                        string="Imprimir Etiqueta PDF"
+                        type="object"
+                        class="btn-secondary"
+                        invisible="delivery_type != 'jetby' or (not jetby_guia_id and not jetby_pedido_id)"/>
+            </xpath>
             <xpath expr="//div[@name='button_box']" position="after">
                 <div class="alert alert-danger mb-2" role="alert"
                      invisible="delivery_type != 'jetby' or picking_type_code == 'outgoing'">
@@ -15,7 +27,7 @@
                 </div>
                 <div class="alert alert-info mb-2" role="alert"
                      invisible="delivery_type != 'jetby' or picking_type_code != 'outgoing' or state == 'done'">
-                    <strong>Checklist Envío Jetby (antes de Validar):</strong>
+                    <strong>Checklist Envío Jetby (Validar solo verifica; NO genera guía todavía):</strong>
                     <ul class="mb-0 mt-1">
                         <li><strong>Tipo de operación:</strong> debe ser <em>Órdenes de entrega</em>.</li>
                         <li><strong>Ubicación de origen:</strong> elige las <em>Existencias</em> del almacén desde donde sale (ej. <code>BM/Existencias</code>).</li>
@@ -25,8 +37,19 @@
                 </div>
             </xpath>
             <xpath expr="//group[@name='carrier_data']" position="inside">
+                <field name="jetby_carrier_code" invisible="delivery_type != 'jetby'"/>
+                <field name="jetby_delivery_mode" invisible="delivery_type != 'jetby'"/>
+                <field name="jetby_agency_id" invisible="delivery_type != 'jetby' or jetby_delivery_mode != 'agencia'" options="{'no_create': True}"/>
+                <div invisible="delivery_type != 'jetby' or jetby_delivery_mode != 'agencia'">
+                    <button name="action_jetby_load_agencies"
+                            string="Cargar Agencias Jetby"
+                            type="object"
+                            class="btn-secondary btn-sm"/>
+                </div>
                 <field name="jetby_cod_enabled" invisible="delivery_type != 'jetby'"/>
                 <field name="jetby_charge_shipping_only" invisible="delivery_type != 'jetby'"/>
+                <field name="jetby_validation_ok" invisible="1"/>
+                <field name="jetby_validation_msg" invisible="delivery_type != 'jetby' or not jetby_validation_msg"/>
                 <field name="jetby_estado" invisible="not jetby_pedido_id and not jetby_guia_id"/>
                 <field name="jetby_last_sync" invisible="not jetby_pedido_id and not jetby_guia_id"/>
                 <field name="jetby_pedido_id" invisible="1"/>

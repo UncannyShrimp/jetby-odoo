@@ -6,6 +6,15 @@
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='payment_term_id']" position="after">
+                <field name="jetby_carrier_code"/>
+                <field name="jetby_delivery_mode"/>
+                <field name="jetby_agency_id" invisible="jetby_delivery_mode != 'agencia'" options="{'no_create': True}"/>
+                <div invisible="jetby_delivery_mode != 'agencia'">
+                    <button name="action_jetby_load_agencies"
+                            string="Cargar Agencias Jetby"
+                            type="object"
+                            class="btn-secondary btn-sm"/>
+                </div>
                 <field name="jetby_cod_enabled"/>
                 <field name="jetby_charge_shipping_only"/>
             </xpath>

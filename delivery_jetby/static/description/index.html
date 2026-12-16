@@ -1,44 +1,18 @@
 <section class="oe_container">
     <div class="oe_row oe_spaced">
-        <h2 class="oe_slogan">Jetby Multi-Carrier Shipping</h2>
-        <h3 class="oe_slogan">Quote, ship, verify addresses, print PDF labels &amp; track shipments across Ecuador</h3>
+        <h2 class="oe_slogan">Jetby Multi-Carrier Shipping for Odoo</h2>
+        <h3 class="oe_slogan">Quote, ship, print labels &amp; track across Ecuadorian couriers</h3>
         <div class="oe_span12">
             <p>
-                Connect your Odoo 19 instance (Odoo.sh or On-Premise) directly to your
-                <strong>Jetby</strong> account using your own personal API Key.
+                Connect your Odoo instance directly to your <strong>Jetby</strong> account
+                (<code>https://jetby.app</code>) using your personal API Key.
             </p>
-        </div>
-    </div>
-</section>
-
-<section class="oe_container oe_dark">
-    <div class="oe_row oe_spaced">
-        <h3 class="oe_slogan">Key Features</h3>
-        <div class="oe_span12">
             <ul>
-                <li><strong>Multi-Carrier Rate Quotes:</strong> Compare Servientrega, Laar Courier, Gintracom, Tramaco, Delivereo &amp; Pickly directly on Sales Orders and the Quick Quote Wizard.</li>
-                <li><strong>Address &amp; City Verification:</strong> Verify exact origin and destination street addresses against Jetby coverage before creating guides.</li>
-                <li><strong>Automatic Guide &amp; PDF Labels:</strong> Generate tracking numbers on Delivery Order validation and attach PDF labels directly to the picking chatter.</li>
-                <li><strong>Cash on Delivery (COD) &amp; Shipping-Only Collection:</strong> Per-order and per-picking checkboxes for full COD or collecting shipping fees only.</li>
-                <li><strong>Warehouse &amp; Product Sync:</strong> Sync Jetby warehouses by name, map Odoo warehouses, and sync products (SKU, price, weight, dimensions) to Jetby.</li>
-                <li><strong>Real-Time Webhooks &amp; Cron Sync:</strong> HMAC-SHA256 verified webhook endpoint (<code>/jetby/webhook</code>) plus scheduled tracking synchronization.</li>
+                <li><strong>Multi-Carrier Quotes:</strong> Compare Servientrega, Laar, Gintracom, Tramaco, Delivereo &amp; Pickly directly on Sales Orders.</li>
+                <li><strong>Automatic Guide &amp; PDF Labels:</strong> Generate tracking numbers and attach PDF labels on Delivery Order validation.</li>
+                <li><strong>Cash on Delivery (COD):</strong> Native contra-entrega support.</li>
+                <li><strong>Real-Time Webhooks &amp; Cron Sync:</strong> Keep tracking statuses updated automatically.</li>
             </ul>
-        </div>
-    </div>
-</section>
-
-<section class="oe_container">
-    <div class="oe_row oe_spaced">
-        <h3 class="oe_slogan">Configuration &amp; Usage</h3>
-        <div class="oe_span12">
-            <ol>
-                <li>Install <strong>Jetby Shipping</strong> (<code>delivery_jetby</code>) from Apps.</li>
-                <li>Open <strong>Jetby &rarr; Configuration</strong> and select or create a Shipping Method with Provider <strong>Jetby</strong>.</li>
-                <li>Enter your <strong>Jetby API Key</strong> (generated in your Jetby account) and click <strong>Test Jetby Connection</strong>.</li>
-                <li>Click <strong>Sync Warehouses</strong> to load your Jetby warehouses and verify your default origin address.</li>
-                <li>Ensure products have <strong>Weight &gt; 0</strong> and <strong>Volume &gt; 0</strong>, and recipients have an exact street address, city, and phone number.</li>
-                <li>Create a Sales Order, click <strong>Add Shipping &rarr; Jetby</strong>, confirm the order, and validate the Delivery Order to generate the guide and label.</li>
-            </ol>
         </div>
     </div>
 </section>
